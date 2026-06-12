@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MexiTickets</title>
+<style>
+  :root{
+    --bg:#0b0d12;
+    --panel:#14181f;
+    --line:#262c36;
+    --text:#eef1f5;
+    --muted:#8a93a3;
+    --accent:#ff3b3b;   /* ring rope red */
+    --gold:#ffb020;     /* championship gold */
+    --available:#2a2f3a;
+    --available-line:#3a4150;
+    --selected:#ffb020;
+    --sold:#1c2026;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Oswald','Arial Narrow',sans-serif;
+    min-height:100vh;
+  }
+  h1,h2,h3{font-family:'Oswald','Arial Narrow',sans-serif; text-transform:uppercase; letter-spacing:1px; margin:0;}
+  .body-font{font-family:'Inter',system-ui,sans-serif;}
+  p, label, button, input, select, textarea, span{font-family:'Inter',system-ui,sans-serif;}
+
+  .topbar{
+    background:linear-gradient(135deg,#1a0000 0%, #0b0d12 60%);
+    border-bottom:3px solid var(--accent);
+    padding:18px 24px;
+    display:flex; align-items:center; justify-content:space-between;
+    flex-wrap:wrap; gap:10px;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand .ring{
+    width:34px;height:34px;border-radius:50%;
+    border:4px solid var(--accent);
+    box-shadow: inset 0 0 0 4px var(--gold);
+  }
+  .brand h1{font-size:22px; color:#fff;}
+  .brand h1 span{color:var(--gold);}
+  .nav-tabs{display:flex; gap:8px;}
+  .nav-tabs button{
+    background:transparent; border:1px solid var(--line); color:var(--muted);
+    padding:8px 14px; border-radius:6px; cursor:pointer; font-weight:600;
+    font-size:13px; letter-spacing:0.5px; text-transform:uppercase;
+    transition:.15s;
+  }
+  .nav-tabs button.active{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .nav-tabs button:hover{border-color:var(--accent); color:#fff;}
+
+  .container{max-width:1100px; margin:0 auto; padding:24px;}
+
+  /* EVENTS LIST */
+  .events-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:18px; margin-top:18px;}
+  .event-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    overflow:hidden; cursor:pointer; transition:.2s; position:relative;
+  }
+  .event-card:hover{border-color:var(--accent); transform:translateY(-2px);}
+  .event-banner{
+    height:120px; display:flex; align-items:center; justify-content:center;
+    font-size:42px; font-weight:800; color:#fff;
+    background:linear-gradient(135deg, var(--accent), #7a0000);
+    text-transform:uppercase; letter-spacing:2px;
+  }
+  .event-info{padding:14px 16px;}
+  .event-info h3{font-size:17px; color:#fff; margin-bottom:6px;}
+  .event-info .meta{color:var(--muted); font-size:13px; margin:2px 0;}
+  .event-info .price-tag{
+    display:inline-block; margin-top:8px; background:var(--gold); color:#1a1200;
+    font-weight:700; font-size:12px; padding:3px 10px; border-radius:4px;
+  }
+  .empty-state{
+    text-align:center; padding:60px 20px; color:var(--muted);
+    border:1px dashed var(--line); border-radius:10px; margin-top:20px;
+  }
+
+  /* ADMIN */
+  .form-card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px; margin-top:18px;}
+  .form-row{margin-bottom:14px; display:flex; flex-direction:column; gap:6px;}
+  .form-row label{font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px;}
+  .form-row input, .form-row select, .form-row textarea{
+    background:#0d1015; border:1px solid var(--line); color:var(--text);
+    padding:10px 12px; border-radius:6px; font-size:14px;
+  }
+  .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  .form-grid-3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;}
+  .btn{
+    background:var(--accent); color:#fff; border:none; padding:11px 22px;
+    border-radius:6px; font-weight:700; cursor:pointer; font-size:14px;
+    text-transform:uppercase; letter-spacing:1px; transition:.15s;
+  }
+  .btn:hover{background:#ff5c5c;}
+  .btn-secondary{background:transparent; border:1px solid var(--line); color:var(--text);}
+  .btn-secondary:hover{border-color:var(--gold); color:var(--gold);}
+  .btn-danger{background:transparent; border:1px solid #5a2020; color:#ff8080;}
+  .btn-danger:hover{background:#3a1414;}
+  .section-divider{border-top:1px solid var(--line); margin:24px 0; padding-top:18px;}
+  .small-note{color:var(--muted); font-size:12px; line-height:1.5;}
+
+  .admin-event-row{
+    display:flex; justify-content:space-between; align-items:center;
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:12px 16px; margin-bottom:10px;
+  }
+  .admin-event-row .title{font-weight:700; color:#fff;}
+  .admin-event-row .sub{color:var(--muted); font-size:12px;}
+
+  /* SEAT MAP */
+  .event-header{
+    display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;
+    margin-bottom:18px;
+  }
+  .event-header h2{color:#fff; font-size:26px;}
+  .event-header .meta{color:var(--muted); margin-top:4px;}
+  .back-link{
+    background:none; border:none; color:var(--muted); cursor:pointer;
+    font-size:13px; margin-bottom:14px; padding:0; text-transform:uppercase; letter-spacing:1px; font-weight:600;
+  }
+  .back-link:hover{color:var(--gold);}
+
+  .seatmap-layout{display:grid; grid-template-columns:1fr 280px; gap:20px;}
+  @media (max-width:800px){ .seatmap-layout{grid-template-columns:1fr;} }
+
+  .map-panel{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; overflow-x:auto;}
+  .map-panel svg{display:block; margin:0 auto;}
+  .seat{
+    cursor:pointer; transition:.12s;
+  }
+  .seat .seat-fill{
+    fill:var(--available); stroke:var(--available-line); stroke-width:1;
+    transition:.12s;
+  }
+  .seat:hover .seat-fill{stroke:var(--gold); transform:scale(1.15); transform-origin:center;}
+  .seat.selected .seat-fill{fill:var(--selected); stroke:var(--selected);}
+  .seat.sold .seat-fill{fill:var(--sold); stroke:var(--sold); cursor:not-allowed;}
+  .seat.sold{cursor:not-allowed;}
+  .seat.sold:hover .seat-fill{stroke:var(--sold); transform:none;}
+  .section-label{fill:var(--gold); font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; font-family:'Inter',sans-serif;}
+  .section-price{fill:var(--muted); font-size:10px; font-family:'Inter',sans-serif;}
+
+  .legend{display:flex; gap:18px; margin-top:14px; flex-wrap:wrap;}
+  .legend-item{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted);}
+  .legend-swatch{width:16px; height:16px; border-radius:4px;}
+
+  .summary-panel{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; align-self:start; position:sticky; top:20px;}
+  .summary-panel h3{color:#fff; font-size:15px; margin-bottom:12px;}
+  .summary-seat{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;
+  }
+  .summary-seat .remove{color:var(--accent); cursor:pointer; font-weight:700;}
+  .summary-total{display:flex; justify-content:space-between; padding-top:14px; font-size:18px; font-weight:800; color:var(--gold);}
+  .summary-empty{color:var(--muted); font-size:13px; text-align:center; padding:20px 0;}
+  .checkout-btn{width:100%; margin-top:14px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="ring"></div>
+    <h1>MEXI<span>TICKETS</span></h1>
+  </div>
+  <div class="nav-tabs">
+    <button id="tab-events" class="active">Events</button>
+    <button id="tab-admin">Admin</button>
+  </div>
+</div>
+
+<div class="container" id="app"></div>
+
+<script>
+// ---------- DATA ----------
+let events = [
+  {
+    id: 'evt1',
+    name: 'Mega Smackdown: Title Showdown',
+    date: '2026-07-18',
+    time: '7:00 PM',
+    venue: 'AAA Arena Roblox',
+    price: 50,
+    sections: [
+      { name: 'Ringside', rows: 3, seatsPerRow: 10, sold: [ '1-3','1-4','2-7','3-1','3-2'] },
+      { name: 'Lower Bowl', rows: 5, seatsPerRow: 14, sold: ['2-1','2-2','4-10'] },
+      { name: 'Upper Bowl', rows: 6, seatsPerRow: 18, sold: [] }
+    ]
+  }
+];
+
+let currentView = 'events'; // events | event | admin
+let currentEventId = null;
+let selectedSeats = []; // {section, row, seat, price}
+
+const app = document.getElementById('app');
+const tabEvents = document.getElementById('tab-events');
+const tabAdmin = document.getElementById('tab-admin');
+
+tabEvents.onclick = () => { currentView='events'; render(); };
+tabAdmin.onclick = () => { currentView='admin'; render(); };
+
+function setActiveTab(){
+  tabEvents.classList.toggle('active', currentView==='events' || currentView==='event');
+  tabAdmin.classList.toggle('active', currentView==='admin');
+}
+
+// ---------- RENDER ROUTER ----------
+function render(){
+  setActiveTab();
+  if(currentView==='events') renderEventsList();
+  else if(currentView==='event') renderEventSeatMap(currentEventId);
+  else if(currentView==='admin') renderAdmin();
+}
+
+// ---------- EVENTS LIST ----------
+function renderEventsList(){
+  if(events.length===0){
+    app.innerHTML = `
+      <div class="empty-state">
+        <h2 style="color:#fff; margin-bottom:8px;">No Events Yet</h2>
+        <p>Head to the Admin tab to post your first event and seat map.</p>
+      </div>`;
+    return;
+  }
+  app.innerHTML = `
+    <h2 style="color:#fff; margin-top:6px;">Upcoming Events</h2>
+    <div class="events-grid">
+      ${events.map(ev => {
+        const totalSeats = ev.sections.reduce((sum,s)=>sum+s.rows*s.seatsPerRow,0);
+        const soldSeats = ev.sections.reduce((sum,s)=>sum+(s.sold?s.sold.length:0),0);
+        return `
+        <div class="event-card" data-id="${ev.id}">
+          <div class="event-banner">${initials(ev.name)}</div>
+          <div class="event-info">
+            <h3>${esc(ev.name)}</h3>
+            <p class="meta">📅 ${fmtDate(ev.date)} — ${esc(ev.time)}</p>
+            <p class="meta">📍 ${esc(ev.venue)}</p>
+            <p class="meta">${totalSeats-soldSeats} / ${totalSeats} seats available</p>
+            <span class="price-tag">From $${ev.price}</span>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+  app.querySelectorAll('.event-card').forEach(card=>{
+    card.onclick = ()=>{ currentEventId = card.dataset.id; currentView='event'; selectedSeats=[]; render(); };
+  });
+}
+
+function initials(name){
+  return name.split(' ').filter(w=>/^[A-Z]/.test(w)).slice(0,2).map(w=>w[0]).join('') || name[0];
+}
+function fmtDate(d){
+  const dt = new Date(d+'T00:00:00');
+  return dt.toLocaleDateString('en-US',{weekday:'short', month:'short', day:'numeric', year:'numeric'});
+}
+function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+// ---------- SEAT MAP VIEW (ARENA SVG) ----------
+function renderEventSeatMap(id){
+  const ev = events.find(e=>e.id===id);
+  if(!ev){ currentView='events'; render(); return; }
+
+  app.innerHTML = `
+    <button class="back-link" id="backBtn">← Back to Events</button>
+    <div class="event-header">
+      <div>
+        <h2>${esc(ev.name)}</h2>
+        <p class="meta">${fmtDate(ev.date)} — ${esc(ev.time)} · ${esc(ev.venue)}</p>
+      </div>
+    </div>
+    <div class="seatmap-layout">
+      <div class="map-panel" id="mapPanel"></div>
+      <div class="summary-panel" id="summaryPanel"></div>
+    </div>
+  `;
+  document.getElementById('backBtn').onclick = ()=>{ currentView='events'; render(); };
+
+  document.getElementById('mapPanel').innerHTML = buildArenaSVG(ev) + `
+    <div class="legend">
+      <div class="legend-item"><div class="legend-swatch" style="background:var(--available); border:1px solid var(--available-line);"></div>Available</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:var(--selected);"></div>Selected</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:var(--sold);"></div>Sold</div>
+    </div>
+  `;
+
+  // attach click handlers to seats
+  ev.sections.forEach((section, sIdx)=>{
+    for(let r=1; r<=section.rows; r++){
+      for(let c=1; c<=section.seatsPerRow; c++){
+        const key = `${r}-${c}`;
+        const isSold = section.sold && section.sold.includes(key);
+        if(isSold) continue;
+        const seatId = `${sIdx}-${key}`;
+        const el = document.getElementById('seat-'+seatId);
+        if(el) el.onclick = ()=> toggleSeat(ev, sIdx, section, r, c, seatId);
+      }
+    }
+  });
+
+  renderSummary(ev);
+}
+
+// Build an arena-style SVG: central wrestling ring, sections as concentric
+// arcs of seats wrapping ~280 degrees around the ring (gap at bottom = entrance).
+function buildArenaSVG(ev){
+  const cx = 400, cy = 380;
+  const ringSize = 90;          // half-width of the ring square
+  const sectionGap = 14;        // gap between section bands
+  const rowGap = 22;             // radial gap between rows
+  const seatR = 6;               // seat circle radius
+  const startAngle = -230;       // degrees
+  const endAngle = 50;           // degrees (sweep = 280deg, gap at bottom)
+  const sweep = endAngle - startAngle;
+
+  let svgRows = '';
+  let labels = '';
+  let maxRadius = ringSize;
+
+  // starting radius just outside the ring
+  let radius = ringSize + 50;
+
+  ev.sections.forEach((section, sIdx)=>{
+    const sectionStartRadius = radius;
+    for(let r=1; r<=section.rows; r++){
+      const seatCount = section.seatsPerRow;
+      for(let c=1; c<=seatCount; c++){
+        const key = `${r}-${c}`;
+        const isSold = section.sold && section.sold.includes(key);
+        const seatId = `${sIdx}-${key}`;
+        const isSelected = selectedSeats.some(s=>s.id===seatId);
+
+        // angle for this seat, evenly spaced across the sweep
+        const t = seatCount===1 ? 0.5 : (c-1)/(seatCount-1);
+        const angleDeg = startAngle + t*sweep;
+        const angleRad = angleDeg * Math.PI/180;
+
+        const x = cx + radius*Math.cos(angleRad);
+        const y = cy + radius*Math.sin(angleRad);
+
+        const cls = 'seat' + (isSold?' sold':'') + (isSelected?' selected':'');
+        const title = `${section.name} ${rowLetter(r)}${c}`;
+        svgRows += `<g class="${cls}" id="seat-${seatId}"><title>${esc(title)}</title><circle class="seat-fill" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${seatR}"/></g>`;
+      }
+      radius += rowGap;
+    }
+
+    // section label, placed near the top-left start of the section's first row
+    const labelRadius = sectionStartRadius - 4;
+    const labelAngle = startAngle * Math.PI/180;
+    const lx = cx + labelRadius*Math.cos(labelAngle);
+    const ly = cy + labelRadius*Math.sin(labelAngle);
+    labels += `<text class="section-label" x="${lx.toFixed(1)}" y="${(ly-6).toFixed(1)}" text-anchor="end">${esc(section.name)}</text>`;
+    labels += `<text class="section-price" x="${lx.toFixed(1)}" y="${(ly+8).toFixed(1)}" text-anchor="end">$${section.price || ev.price}</text>`;
+
+    radius += sectionGap;
+    maxRadius = radius;
+  });
+
+  const viewW = (maxRadius + 80) * 2;
+  const viewH = cy + maxRadius + 50;
+
+  // Wrestling ring (drawn at center)
+  const ring = `
+    <g>
+      <rect x="${cx-ringSize}" y="${cy-ringSize}" width="${ringSize*2}" height="${ringSize*2}" rx="4"
+            fill="#1a0000" stroke="#ff3b3b" stroke-width="3"/>
+      <rect x="${cx-ringSize+10}" y="${cy-ringSize+10}" width="${ringSize*2-20}" height="${ringSize*2-20}" rx="2"
+            fill="none" stroke="#ffb020" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <circle cx="${cx-ringSize}" cy="${cy-ringSize}" r="5" fill="#ffb020"/>
+      <circle cx="${cx+ringSize}" cy="${cy-ringSize}" r="5" fill="#ffb020"/>
+      <circle cx="${cx-ringSize}" cy="${cy+ringSize}" r="5" fill="#ffb020"/>
+      <circle cx="${cx+ringSize}" cy="${cy+ringSize}" r="5" fill="#ffb020"/>
+      <line x1="${cx-ringSize}" y1="${cy-ringSize}" x2="${cx+ringSize}" y2="${cy+ringSize}" stroke="#ff3b3b" stroke-width="0.5" opacity="0.3"/>
+      <line x1="${cx+ringSize}" y1="${cy-ringSize}" x2="${cx-ringSize}" y2="${cy+ringSize}" stroke="#ff3b3b" stroke-width="0.5" opacity="0.3"/>
+      <text x="${cx}" y="${cy+4}" text-anchor="middle" fill="#ffb020" font-size="13" font-weight="800"
+            letter-spacing="3" font-family="'Inter',sans-serif">RING</text>
+    </g>
+  `;
+
+  // Entrance ramp at the bottom gap (straight down from ring to outer edge)
+  const entrance = `
+    <g opacity="0.7">
+      <rect x="${cx-50}" y="${cy+ringSize+2}" width="100" height="${maxRadius-ringSize}" fill="#262c36"/>
+      <text class="section-label" x="${cx}" y="${cy+maxRadius+24}" text-anchor="middle">Entrance</text>
+    </g>
+  `;
+
+  return `<svg viewBox="0 0 ${viewW} ${viewH}" width="100%" style="max-width:760px; height:auto; display:block; margin:0 auto;" xmlns="http://www.w3.org/2000/svg">
+    <g transform="translate(${viewW/2 - cx},0)">
+      ${entrance}
+      ${svgRows}
+      ${ring}
+      ${labels}
+    </g>
+  </svg>`;
+}
+
+function rowLetter(n){
+  // 1->A, 2->B ... 27->AA etc
+  let s=''; while(n>0){ n--; s=String.fromCharCode(65+(n%26))+s; n=Math.floor(n/26); } return s;
+}
+
+function toggleSeat(ev, sIdx, section, r, c, seatId){
+  const existingIdx = selectedSeats.findIndex(s=>s.id===seatId);
+  if(existingIdx>-1){
+    selectedSeats.splice(existingIdx,1);
+  } else {
+    selectedSeats.push({
+      id: seatId,
+      label: `${section.name} ${rowLetter(r)}${c}`,
+      price: section.price || ev.price
+    });
+  }
+  renderEventSeatMap(ev.id);
+}
+
+function renderSummary(ev){
+  const panel = document.getElementById('summaryPanel');
+  if(selectedSeats.length===0){
+    panel.innerHTML = `<h3>Your Seats</h3><div class="summary-empty">Click seats on the map to select them.</div>`;
+    return;
+  }
+  const total = selectedSeats.reduce((sum,s)=>sum+s.price,0);
+  panel.innerHTML = `
+    <h3>Your Seats (${selectedSeats.length})</h3>
+    ${selectedSeats.map(s=>`
+      <div class="summary-seat">
+        <span>${esc(s.label)}</span>
+        <span>$${s.price} <span class="remove" data-id="${s.id}">✕</span></span>
+      </div>
+    `).join('')}
+    <div class="summary-total"><span>Total</span><span>$${total}</span></div>
+    <button class="btn checkout-btn">Reserve Seats</button>
+    <p class="small-note" style="margin-top:10px;">Demo only — selections reset on reload. Hook this up to your Discord bot's economy for real bookings.</p>
+  `;
+  panel.querySelectorAll('.remove').forEach(el=>{
+    el.onclick = ()=>{
+      selectedSeats = selectedSeats.filter(s=>s.id!==el.dataset.id);
+      renderEventSeatMap(ev.id);
+    };
+  });
+  panel.querySelector('.checkout-btn').onclick = ()=>{
+    alert(`Reserved ${selectedSeats.length} seat(s) for $${total}!\n\n(This is a visual demo — connect to your bot's backend to make this real.)`);
+  };
+}
+
+// ---------- ADMIN ----------
+function renderAdmin(){
+  app.innerHTML = `
+    <h2 style="color:#fff; margin-top:6px;">Admin — Manage Events</h2>
+    <p class="small-note" style="margin-top:6px;">Add new events with a custom seat map (sections, rows, seats per row, and price).</p>
+
+    <div class="form-card">
+      <h3 style="color:#fff; margin-bottom:14px;">Add New Event</h3>
+      <div class="form-grid">
+        <div class="form-row"><label>Event Name</label><input id="f-name" placeholder="e.g. Mega Mayhem: Survivor Series"></div>
+        <div class="form-row"><label>Venue</label><input id="f-venue" placeholder="e.g. AAA Arena Roblox" value="AAA Arena Roblox"></div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-row"><label>Date</label><input id="f-date" type="date"></div>
+        <div class="form-row"><label>Time</label><input id="f-time" placeholder="e.g. 7:00 PM"></div>
+        <div class="form-row"><label>Base Price ($)</label><input id="f-price" type="number" value="50" min="0"></div>
+      </div>
+
+      <div class="section-divider">
+        <h3 style="color:#fff; margin-bottom:10px;">Seat Map Sections</h3>
+        <div id="sectionsList"></div>
+        <button class="btn btn-secondary" id="addSectionBtn" type="button">+ Add Section</button>
+      </div>
+
+      <div class="section-divider">
+        <button class="btn" id="saveEventBtn">Post Event</button>
+      </div>
+    </div>
+
+    <div class="section-divider">
+      <h3 style="color:#fff; margin-bottom:10px;">Existing Events</h3>
+      <div id="existingEvents"></div>
+    </div>
+  `;
+
+  document.getElementById('f-date').value = new Date().toISOString().slice(0,10);
+
+  const sectionsList = document.getElementById('sectionsList');
+  let sectionCount = 0;
+  function addSectionRow(defaults={}){
+    sectionCount++;
+    const id = 'sec'+sectionCount;
+    const row = document.createElement('div');
+    row.className = 'form-grid-3';
+    row.style.marginBottom = '8px';
+    row.dataset.secId = id;
+    row.innerHTML = `
+      <div class="form-row"><label>Section Name</label><input class="sec-name" placeholder="e.g. Ringside" value="${defaults.name||''}"></div>
+      <div class="form-row"><label>Rows</label><input class="sec-rows" type="number" min="1" max="26" value="${defaults.rows||5}"></div>
+      <div class="form-row"><label>Seats / Row</label><input class="sec-seats" type="number" min="1" max="30" value="${defaults.seatsPerRow||10}"></div>
+    `;
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'btn-danger';
+    removeBtn.type='button';
+    removeBtn.textContent='Remove section';
+    removeBtn.style.cssText='border-radius:6px;padding:6px 12px;font-size:12px;margin-bottom:14px;cursor:pointer;';
+    removeBtn.onclick = ()=> row.remove();
+    sectionsList.appendChild(row);
+    sectionsList.appendChild(removeBtn);
+  }
+  addSectionRow({name:'Ringside', rows:3, seatsPerRow:10});
+  addSectionRow({name:'Lower Bowl', rows:5, seatsPerRow:14});
+
+  document.getElementById('addSectionBtn').onclick = ()=> addSectionRow();
+
+  document.getElementById('saveEventBtn').onclick = ()=>{
+    const name = document.getElementById('f-name').value.trim();
+    const venue = document.getElementById('f-venue').value.trim();
+    const date = document.getElementById('f-date').value;
+    const time = document.getElementById('f-time').value.trim();
+    const price = parseInt(document.getElementById('f-price').value) || 0;
+
+    if(!name || !date || !time){
+      alert('Please fill in event name, date, and time.');
+      return;
+    }
+
+    const sections = [];
+    sectionsList.querySelectorAll('[data-sec-id]').forEach(row=>{
+      const sName = row.querySelector('.sec-name').value.trim();
+      const rows = parseInt(row.querySelector('.sec-rows').value) || 1;
+      const seatsPerRow = parseInt(row.querySelector('.sec-seats').value) || 1;
+      if(sName) sections.push({ name: sName, rows, seatsPerRow, sold: [] });
+    });
+
+    if(sections.length===0){
+      alert('Add at least one seat map section.');
+      return;
+    }
+
+    events.push({
+      id: 'evt'+Date.now(),
+      name, venue, date, time, price, sections
+    });
+
+    currentView='events';
+    render();
+  };
+
+  renderExistingEvents();
+}
+
+function renderExistingEvents(){
+  const container = document.getElementById('existingEvents');
+  if(events.length===0){
+    container.innerHTML = `<p class="small-note">No events posted yet.</p>`;
+    return;
+  }
+  container.innerHTML = events.map(ev=>`
+    <div class="admin-event-row">
+      <div>
+        <div class="title">${esc(ev.name)}</div>
+        <div class="sub">${fmtDate(ev.date)} · ${ev.sections.reduce((s,sec)=>s+sec.rows*sec.seatsPerRow,0)} seats across ${ev.sections.length} section(s)</div>
+      </div>
+      <button class="btn-danger" data-id="${ev.id}" style="border-radius:6px;padding:6px 14px;font-size:12px;cursor:pointer;">Delete</button>
+    </div>
+  `).join('');
+  container.querySelectorAll('button[data-id]').forEach(btn=>{
+    btn.onclick = ()=>{
+      events = events.filter(e=>e.id!==btn.dataset.id);
+      renderExistingEvents();
+    };
+  });
+}
+
+render();
+</script>
+</body>
+</html>
