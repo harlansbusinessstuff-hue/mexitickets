@@ -177,23 +177,41 @@
 
 <div class="container" id="app"></div>
 
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import {
+    getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import {
+    getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAr7p-OLE5R4x3MTHLEh5VmiNYJBOu5Dt8",
+    authDomain: "mexitickets.firebaseapp.com",
+    projectId: "mexitickets",
+    storageBucket: "mexitickets.firebasestorage.app",
+    messagingSenderId: "770171026380",
+    appId: "1:770171026380:web:636872272869a1da42bb69"
+  };
+
+  const ADMIN_EMAIL = "harlansbusinessstuff@gmail.com";
+
+  const fbApp = initializeApp(firebaseConfig);
+  const db = getFirestore(fbApp);
+  const auth = getAuth(fbApp);
+
+  window.__fb = {
+    db, auth, ADMIN_EMAIL,
+    collection, onSnapshot, doc, setDoc, deleteDoc,
+    signInWithEmailAndPassword, signOut, onAuthStateChanged
+  };
+</script>
+
 <script>
 // ---------- DATA ----------
-let events = [
-  {
-    id: 'evt1',
-    name: 'Mega Smackdown: Title Showdown',
-    date: '2026-07-18',
-    time: '7:00 PM',
-    venue: 'AAA Arena Roblox',
-    price: 50,
-    sections: [
-      { name: 'Ringside', rows: 3, seatsPerRow: 10, sold: [ '1-3','1-4','2-7','3-1','3-2'] },
-      { name: 'Lower Bowl', rows: 5, seatsPerRow: 14, sold: ['2-1','2-2','4-10'] },
-      { name: 'Upper Bowl', rows: 6, seatsPerRow: 18, sold: [] }
-    ]
-  }
-];
+let events = [];
+let currentUser = null;
 
 let currentView = 'events'; // events | event | admin
 let currentEventId = null;
@@ -210,6 +228,30 @@ function setActiveTab(){
   tabEvents.classList.toggle('active', currentView==='events' || currentView==='event');
   tabAdmin.classList.toggle('active', currentView==='admin');
 }
+
+// ---------- FIREBASE WIRING ----------
+function initFirebase(){
+  const { db, auth, collection, onSnapshot, onAuthStateChanged } = window.__fb;
+
+  // Live sync events from Firestore
+  onSnapshot(collection(db, 'events'), (snap)=>{
+    events = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if(currentView==='events' || currentView==='admin' ||
+       (currentView==='event' && !events.find(e=>e.id===currentEventId))){
+      render();
+    } else if(currentView==='event'){
+      render(); // refresh seat data too
+    }
+  });
+
+  // Track auth state
+  onAuthStateChanged(auth, (user)=>{
+    currentUser = user;
+    tabAdmin.style.display = 'inline-block';
+    render();
+  });
+}
+initFirebase();
 
 // ---------- RENDER ROUTER ----------
 function render(){
@@ -454,8 +496,16 @@ function renderSummary(ev){
 
 // ---------- ADMIN ----------
 function renderAdmin(){
+  if(!currentUser || currentUser.email !== window.__fb.ADMIN_EMAIL){
+    renderAdminLogin();
+    return;
+  }
+
   app.innerHTML = `
-    <h2 style="color:#fff; margin-top:6px;">Admin — Manage Events</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <h2 style="color:#fff; margin-top:6px;">Admin — Manage Events</h2>
+      <button class="btn btn-secondary" id="logoutBtn">Log out (${esc(currentUser.email)})</button>
+    </div>
     <p class="small-note" style="margin-top:6px;">Add new events with a custom seat map (sections, rows, seats per row, and price).</p>
 
     <div class="form-card">
@@ -487,6 +537,11 @@ function renderAdmin(){
     </div>
   `;
 
+  document.getElementById('logoutBtn').onclick = async ()=>{
+    await window.__fb.signOut(window.__fb.auth);
+    currentView = 'events';
+  };
+
   document.getElementById('f-date').value = new Date().toISOString().slice(0,10);
 
   const sectionsList = document.getElementById('sectionsList');
@@ -517,7 +572,7 @@ function renderAdmin(){
 
   document.getElementById('addSectionBtn').onclick = ()=> addSectionRow();
 
-  document.getElementById('saveEventBtn').onclick = ()=>{
+  document.getElementById('saveEventBtn').onclick = async ()=>{
     const name = document.getElementById('f-name').value.trim();
     const venue = document.getElementById('f-venue').value.trim();
     const date = document.getElementById('f-date').value;
@@ -542,16 +597,46 @@ function renderAdmin(){
       return;
     }
 
-    events.push({
-      id: 'evt'+Date.now(),
-      name, venue, date, time, price, sections
-    });
-
-    currentView='events';
-    render();
+    const id = 'evt'+Date.now();
+    const saveBtn = document.getElementById('saveEventBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Posting...';
+    try{
+      const { db, doc, setDoc, collection } = window.__fb;
+      await setDoc(doc(collection(db,'events'), id), { name, venue, date, time, price, sections });
+      currentView='events';
+      render();
+    }catch(err){
+      alert('Failed to save event: '+err.message);
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Post Event';
+    }
   };
 
   renderExistingEvents();
+}
+
+function renderAdminLogin(){
+  app.innerHTML = `
+    <h2 style="color:#fff; margin-top:6px;">Admin Login</h2>
+    <div class="form-card" style="max-width:380px;">
+      <div class="form-row"><label>Email</label><input id="login-email" type="email" placeholder="you@example.com"></div>
+      <div class="form-row"><label>Password</label><input id="login-pass" type="password" placeholder="••••••••"></div>
+      <button class="btn" id="loginBtn" style="width:100%;">Log in</button>
+      <p class="small-note" id="loginError" style="margin-top:10px; color:#ff8080;"></p>
+    </div>
+  `;
+  document.getElementById('loginBtn').onclick = async ()=>{
+    const email = document.getElementById('login-email').value.trim();
+    const pass = document.getElementById('login-pass').value;
+    const errEl = document.getElementById('loginError');
+    errEl.textContent = '';
+    try{
+      await window.__fb.signInWithEmailAndPassword(window.__fb.auth, email, pass);
+    }catch(err){
+      errEl.textContent = 'Login failed: '+err.message;
+    }
+  };
 }
 
 function renderExistingEvents(){
@@ -570,9 +655,14 @@ function renderExistingEvents(){
     </div>
   `).join('');
   container.querySelectorAll('button[data-id]').forEach(btn=>{
-    btn.onclick = ()=>{
-      events = events.filter(e=>e.id!==btn.dataset.id);
-      renderExistingEvents();
+    btn.onclick = async ()=>{
+      if(!confirm('Delete this event?')) return;
+      const { db, doc, deleteDoc, collection } = window.__fb;
+      try{
+        await deleteDoc(doc(collection(db,'events'), btn.dataset.id));
+      }catch(err){
+        alert('Failed to delete: '+err.message);
+      }
     };
   });
 }
